@@ -60,3 +60,9 @@ firebase/backups/
 functions/node_modules/
 *-debug.log
 
+# Test altyapisi (tests/): npm paketleri, Playwright ciktilari, gecici test dosyalari
+tests/node_modules/
+test-results/
+playwright-report/
+tests/.tmp/
+

@@ -24,10 +24,10 @@
     "StudentAccounts": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
         ".validate": "newData.hasChildren(['studentNo', 'name', 'email'])",
         "studentNo": {
-          ".validate": "newData.isString() && root.child('StudentNumbers').child(newData.val()).val() === $uid"
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val()) && root.child('StudentNumbers').child(newData.val()).val() === $uid"
         },
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
         "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
@@ -43,7 +43,7 @@
     "StudentNumbers": {
       "$studentNo": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid && !root.child('StudentAccounts').child(auth.uid).child('studentNo').exists()) || (data.val() === auth.uid && !newData.exists()))",
         ".validate": "$studentNo.matches(/^[0-9]{6,12}$/)"
       }
     },

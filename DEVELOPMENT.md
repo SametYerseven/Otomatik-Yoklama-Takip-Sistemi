@@ -106,7 +106,8 @@ değiştirilebilir.
 
 **Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); ders bazında öğrenci listesi
 (şu an derse kayıtlı olmayan ama `Students`'ta olan biri de "var" görünebilir); güncel kuralların
-(`RoomSecrets`, `CheckInFailures`) canlıya yayınlanması; hoca için gerçek öğretmen hesabı.
+(`RoomSecrets`, `CheckInFailures`, 2026-11-29 `StudentNumbers`/`studentNo` güvenlik düzeltmesi) canlıya
+yayınlanması (Blaze'e geçişte); hoca için gerçek öğretmen hesabı.
 
 ## Bekleyen işler
 
@@ -415,6 +416,29 @@ cd mobile/android && ./gradlew.bat :app:testDebugUnitTest   # Kotlin (rapor: mob
 node --test functions/test/codes.test.js functions/test/checkin.test.js   # proje kökünde, sunucu
 ```
 `node --test` klasör adıyla değil dosya adıyla verilmeli (Node 22 klasörü dosya sanıyor).
+
+**Test altyapısı (2026-11-29, ayrıntı: `docs/test_plan.md`).** Hiçbir test canlı Firebase'e dokunmaz
+(Emulator; tarayıcı testleri `config.js`'i okumaz, canlı adresleri engeller). İlk kurulum:
+`cd functions; npm install` ve `cd tests; npm install` (`tests/package.json`: rules-unit-testing,
+firebase, playwright 1.64.1; ~225 MB, git'te yok; test paketleri `functions/package.json`'a eklenmez).
+```bash
+powershell -ExecutionPolicy Bypass -File run_all_tests.ps1          # hepsi + GECTI/KALDI/ATLANDI tablosu (~3-6 dk)
+powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -Quick   # Emulator/tarayici/yuk yok (~30 sn)
+#   diger secenekler: -SkipEsp32  -SkipLoad  -SkipBrowser  -Port COM9 ; kayitlar tests\.tmp\
+powershell -ExecutionPolicy Bypass -File tests\contract\esp32_serial_check.ps1 -Port COM4   # gercek kart: T ve C = codes.js
+node --test tests/contract/esp32_host.test.js                       # beacon.ino + ds3231.h g++ ile bilgisayarda
+firebase emulators:exec --only database "node --test tests/rules/database_rules.test.js"
+firebase emulators:exec --only auth,database,functions "node tests/run_emulator_suite.js"  # smoke, saldiri, kurallar, panel, yuk
+python tests/ml/test_train_smoke.py                                 # python -m unittest DEGIL (ultralytics 'tests' cakismasi)
+```
+Bulunamayan aracın testi atlanır (g++, kart, Python, Java, Playwright, Flutter, Android SDK). Kotlin
+(`mobile/android/app/src/test/`) ve Flutter (`mobile/test/`) testleri **Talha'da çalışacak, denenmedi**.
+`protocol.md` ya da `codes.js` değişirse: `node tests/contract/cross_vectors.js --write` (Kotlin aynı
+dosyayı okur). 2026-11-29: testler bir güvenlik açığı buldu (öğrenci kayıtsız arkadaşının numarasını
+kendine alıp profilini ona çevirerek arkadaşını yoklamaya yazdırabiliyordu). `firebase/database.rules.json`'da
+düzeltildi (`studentNo` değişmez, profil silinemez, profili olan ikinci numara alamaz), Emulator'da testli,
+**canlıya YAYINLANMADI**: Blaze'e geçişte `checkIn` ile birlikte yayınlanacak. Kalan bilinen sınır (ikinci
+e-posta + ikinci telefonla arkadaşın numarasını baştan kaydetmek): `docs/test_plan.md` §3.
 
 Emulator'da uçtan uca deneme (Java gerekir; canlı Firebase'e dokunmaz, Blaze gerekmez; ilk
 seferde `cd functions; npm install`):
