@@ -528,3 +528,8 @@ Aşama 3 ile eklenen (sadece `checkIn` fonksiyonu / Console; kurallarda okuma-ya
 - Kod yorumları Türkçe; C/Kotlin yorumlarında Türkçe karakter yerine ASCII tercih edilmiş.
 - Kullanıcıya görünen metinler (ekran, bildirim, panel) Türkçe ve Türkçe karakterli.
 - Belgeler ve açıklamalar Türkçe; ekipte yeni başlayanlar var, komutlar ve dosya yolları açıkça yazılır.
+- **Commit mesajlarına ortak yazar (`Co-Authored-By`) satırı, PR açıklamalarına otomatik imza
+  satırı EKLENMEZ** (ekip kararı, 2026-11-28). Commit'ler sadece commit'i atan ekip
+  üyesinin adıyla görünür.
+- Kotlin/Java/C yorumlarında `/*` yazma (or. `klasor/*.csv`): blok yorum içinde yeni yorum açar,
+  derleme bozulur (2026-11-28, `RssiLogger.kt`).
