@@ -103,6 +103,16 @@ değiştirilebilir.
    anahtar yenileme). Sunucu hazır; Emulator'la denemek için Kotlin'de `useEmulator`.
 4. Panelin `?emulator=1`'i ve `emulator_demo.js` ile sunucu + panel zincirini kendi
    bilgisayarında görebilirsin ("Çalıştırma" bölümü).
+5. **Mobil testleri çalıştır (2026-11-29, `c9fd0fe`; Samet'te Flutter/Android SDK yok, HİÇ
+   ÇALIŞTIRILMADI):** `git pull` →
+   `cd mobile/android; ./gradlew.bat :app:testDebugUnitTest` (22 Kotlin testi; rapor
+   `mobile/build/app/reports/tests/`) → `cd mobile; flutter test` (22 Flutter testi). Sonucu
+   (geçti/kaldı sayısı + kalan testlerin hata mesajı) Samet'e gönder. Derleme hatası çıkarsa
+   **sadece test dosyalarında** düzeltilebilir; bir test kalırsa ne testi gevşet/sil ne de uygulama
+   kodunu testi geçirmek için değiştir, önce Samet'le hatanın testte mi uygulamada mı olduğuna bakın.
+   Hepsini birden: proje kökünde `powershell -ExecutionPolicy Bypass -File run_all_tests.ps1`
+   (ilk seferde `cd functions; npm install` ve `cd tests; npm install`; ESP32 takılı değilse
+   o adım atlanır, Talha'nın kartı COM9 ise `-Port COM9`). Testlerin ayrıntısı: `docs/test_plan.md`.
 
 **Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); ders bazında öğrenci listesi
 (şu an derse kayıtlı olmayan ama `Students`'ta olan biri de "var" görünebilir); güncel kuralların
