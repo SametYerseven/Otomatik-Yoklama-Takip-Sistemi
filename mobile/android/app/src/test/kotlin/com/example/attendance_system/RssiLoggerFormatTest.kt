@@ -43,8 +43,9 @@ class RssiLoggerFormatTest {
     @Test
     fun rowTemplateHasSameColumnsInOrder() {
         // w.write("$time,android,$phoneModel,${b.id2.toInt()},${b.rssi},$label,$location,$carry")
-        // Ham dizede (""") "\$" kacis DEGIL; dolar isareti ${'$'} ile yazilir
-        val row = Regex("""w\.write\("(${'$'}time,[^"]+)"\)""").find(source)!!.groupValues[1]
+        // Ham dizede (""") "\$" kacis DEGIL; dolar isareti ${'$'} ile yazilir. Regex'te ciplak $
+        // "satir sonu" demek: duz dolar icin regex'e \$ gitmeli (2026-12-01, Talha buldu: NPE)
+        val row = Regex("""w\.write\("(\${'$'}time,[^"]+)"\)""").find(source)!!.groupValues[1]
         val fields = row.split(",")
         assertEquals("sutun sayisi", header().size, fields.size)
         val expected = listOf("\$time", "android", "\$phoneModel", "\${b.id2.toInt()}", "\${b.rssi}", "\$label", "\$location", "\$carry")

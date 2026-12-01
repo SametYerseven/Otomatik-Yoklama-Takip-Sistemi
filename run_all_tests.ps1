@@ -6,6 +6,9 @@
 #   powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -Quick     # Emulator, tarayici ve yuk testi yok (~30 sn)
 #   powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -Port COM9 # ESP32 baska portta
 #   powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -SkipEsp32 -SkipLoad
+#   powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -LoadPhones 20   # yavas bilgisayarda yuk testi
+#     (2026-12-01 Talha: 50 telefonda Emulator "Failed to load function" verip 900 sn'de zaman asimina
+#      dustu; Samet'te 50 gecti. Emulator'un ayni anda cok fonksiyon kopyasi acmasiyla ilgili, checkIn degil.)
 #
 # Bulunamayan araclarin testleri ATLANIR (kalmaz): g++, ESP32 karti, Python, Java/Firebase CLI,
 # Playwright, Flutter, Android SDK. Cikis kodu: herhangi bir adim KALDI ise 1, yoksa 0.
@@ -14,7 +17,8 @@ param(
     [switch]$SkipEsp32,
     [switch]$SkipLoad,
     [switch]$SkipBrowser,
-    [string]$Port = "COM4"
+    [string]$Port = "COM4",
+    [int]$LoadPhones = 50
 )
 
 $ErrorActionPreference = "Continue"
@@ -126,7 +130,7 @@ if ($Quick) {
     foreach ($n in $emuNames) { Add-Result $n "ATLANDI" "cd functions; npm install" }
 } else {
     $suiteArgs = @()
-    if ($SkipLoad) { $suiteArgs += "--skip-load" }
+    if ($SkipLoad) { $suiteArgs += "--skip-load" } else { $suiteArgs += "--phones $LoadPhones" }
     if ($SkipBrowser -or -not $hasPlaywright) { $suiteArgs += "--skip-browser" }
     $inner = ("node tests/run_emulator_suite.js " + ($suiteArgs -join " ")).Trim()
     $resultFile = Join-Path $tmp "emulator_results.json"

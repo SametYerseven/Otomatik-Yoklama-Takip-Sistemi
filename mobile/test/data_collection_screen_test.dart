@@ -204,9 +204,14 @@ void main() {
   });
 
   testWidgets('native taraf yoksa (MissingPluginException) acik bir mesaj gosterir, cokmez', (tester) async {
+    // Isleyici null birakilirsa istek gercek platforma gider ve cevap testin sahte saatinin
+    // disinda gelir (pump yetmez; 2026-12-01 Talha'da 0 widget). Bunun yerine sahte isleyici
+    // MissingPluginException atar: flutter_test bunu "eklenti yok" cevabina cevirir, kanal da
+    // uygulamaya MissingPluginException firlatir (gercek "native taraf yok" durumu).
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, null);
+        .setMockMethodCallHandler(_channel, (call) async => throw MissingPluginException(call.method));
     await pumpScreen(tester);
+    await settle(tester);
     expect(find.text('Bu platformda veri toplama modu henüz yok.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

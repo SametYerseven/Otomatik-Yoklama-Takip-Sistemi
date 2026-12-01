@@ -10,18 +10,25 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const node = process.execPath;
 const args = process.argv.slice(2);
+// --phones N: yuk testindeki telefon sayisi (varsayilan 50; yavas bilgisayarda 20)
+const phones = args.includes("--phones") ? String(Number(args[args.indexOf("--phones") + 1]) || 50) : "50";
 
 const steps = [
   { name: "Emulator: emulator_smoke.js (mevcut uctan uca)", cmd: [node, "functions/test/emulator_smoke.js"] },
   { name: "Emulator: checkIn saldiri testleri", cmd: [node, "--test", "tests/server/checkin_emulator.test.js"] },
   { name: "Emulator: veritabani kurallari", cmd: [node, "--test", "tests/rules/database_rules.test.js"] },
   { name: "Emulator: panel ?emulator=1 (Playwright)", cmd: [node, "--test", "tests/web/panel_emulator.e2e.test.js"], skip: args.includes("--skip-browser") },
-  { name: "Emulator: yuk testi (50 telefon)", cmd: [node, "tests/load/load_checkin.js"], skip: args.includes("--skip-load") },
+  { name: "Emulator: yuk testi (50 telefon)", cmd: [node, "tests/load/load_checkin.js", "--phones", phones], skip: args.includes("--skip-load") },
 ];
 
-/** node --test ciktisindan "ℹ pass N", "ℹ fail N", "ℹ skipped N" okur. */
+/**
+ * node --test ozetinden pass / fail / skipped sayilarini okur. Bicim bilgisayara gore degisiyor:
+ * spec raporu "ℹ pass 8", TAP raporu "# pass 8"; Windows kod sayfasi "ℹ"yi bozabiliyor ("â„¹").
+ * 2026-12-01 Talha'nin bilgisayarinda sadece "ℹ" aranip sayilar 0 okundu: tablo bos kaldi ve
+ * hepsi atlanan adim GECTI gorundu. Satir basindaki en fazla 3 isaret ne olursa olsun kabul edilir.
+ */
 function counts(out) {
-  const n = (k) => Number((out.match(new RegExp(`ℹ ${k} (\\d+)`)) || [])[1] || 0);
+  const n = (k) => Number((out.match(new RegExp(`^\\S{0,3}\\s*${k} (\\d+)\\s*$`, "m")) || [])[1] || 0);
   return { pass: n("pass"), fail: n("fail"), skipped: n("skipped") };
 }
 
@@ -39,7 +46,9 @@ for (const s of steps) {
   const c = counts(out);
   let status = r.status === 0 ? "pass" : r.status === 77 ? "skip" : "fail";
   if (status === "pass" && c.pass === 0 && c.skipped > 0) status = "skip";
-  const failing = [...out.matchAll(/^✖ (.+?) \(\d/gm)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i);
+  // Kalan testlerin adi: spec "✖ ad (12ms)" ya da TAP "not ok 3 - ad"
+  const failing = [...out.matchAll(/^(?:✖ (.+?) \(\d|not ok \d+ - (.+))/gm)]
+    .map((m) => (m[1] || m[2]).trim()).filter((v, i, a) => a.indexOf(v) === i);
   let note;
   if (/emulator_smoke/.test(s.cmd.join(" "))) note = `${(out.match(/^TAMAM/gm) || []).length} kontrol TAMAM, ${(out.match(/^HATA/gm) || []).length} HATA`;
   if (/load_checkin/.test(s.cmd.join(" "))) {

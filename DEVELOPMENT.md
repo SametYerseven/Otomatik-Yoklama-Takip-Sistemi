@@ -448,7 +448,8 @@ firebase, playwright 1.64.1; ~225 MB, git'te yok; test paketleri `functions/pack
 ```bash
 powershell -ExecutionPolicy Bypass -File run_all_tests.ps1          # hepsi + GECTI/KALDI/ATLANDI tablosu (~3-6 dk)
 powershell -ExecutionPolicy Bypass -File run_all_tests.ps1 -Quick   # Emulator/tarayici/yuk yok (~30 sn)
-#   diger secenekler: -SkipEsp32  -SkipLoad  -SkipBrowser  -Port COM9 ; kayitlar tests\.tmp\
+#   diger secenekler: -SkipEsp32  -SkipLoad  -SkipBrowser  -Port COM9  -LoadPhones 20 ; kayitlar tests\.tmp\
+#   (Talha'da 50 telefonlu yuk testi Emulator'u zorladi, 2026-12-01; orada -LoadPhones 20)
 powershell -ExecutionPolicy Bypass -File tests\contract\esp32_serial_check.ps1 -Port COM4   # gercek kart: T ve C = codes.js
 node --test tests/contract/esp32_host.test.js                       # beacon.ino + ds3231.h g++ ile bilgisayarda
 firebase emulators:exec --only database "node --test tests/rules/database_rules.test.js"
