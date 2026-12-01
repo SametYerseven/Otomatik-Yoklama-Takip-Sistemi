@@ -70,6 +70,7 @@ const DemoData = {
         '232801074': 'Emre Kurt', '232801081': 'İrem Polat', '232801088': 'Kerem Aksoy',
         '232801095': 'Merve Yıldız', '232801102': 'Oğuz Erdem', '232801109': 'Pınar Güneş',
         '232801116': 'Serkan Taş', '232801123': 'Tuğba Kılıç', '232801130': 'Yusuf Bulut',
+        '232801137': 'Gizem Önal',
     },
     // Canli ders senaryosu: derste gecen ~45 dakikanin ozeti
     // ratio: katilim orani, state: su anki durum, ml: makine ogrenmesi "sinif ici" tahmini,
@@ -84,6 +85,8 @@ const DemoData = {
         '232801095': { ratio: 0.96, state: 'in' }, '232801102': { ratio: 0.71, state: 'in' },
         '232801109': { ratio: 1.00, state: 'in' }, '232801116': { ratio: 0, state: 'absent' },
         '232801123': { ratio: 0.94, state: 'in' }, '232801130': { ratio: 0.55, state: 'left' },
+        // SE 3114'e kayitli degil ama sinifta gorunuyor: panel bunu ayrica gosterir
+        '232801137': { ratio: 0.90, state: 'in' },
     },
     // Ogrenci basina gecmis haftalardaki gelmeme sayisi (tum dersler icin ornek)
     missedWeeks: {
@@ -93,6 +96,18 @@ const DemoData = {
     weeksHeld: 9,
     courseRates: { 'SE 3114': 91, 'SE 4101': 86, 'SE 3924': 78, 'SE 3252': 83, 'SE 4523': 68 },
 };
+// Ders listeleri (CourseStudents): ders kodu -> { ogrenciNo: true }. SE 4523'un listesi bilerek
+// bos: listesi olmayan derste panel tum kayitli ogrencileri gosterir (eski davranis).
+(function demoEnrollments() {
+    const base = Object.keys(DemoData.students).filter((no) => no !== '232801137');
+    const toMap = (nos) => Object.fromEntries(nos.map((no) => [no, true]));
+    DemoData.enrollments = {
+        'SE 3114': toMap(base),
+        'SE 4101': toMap([...base.filter((_, i) => i % 3 !== 0), '232801137']),
+        'SE 3924': toMap(base.filter((_, i) => i % 2 === 0)),
+        'SE 3252': toMap(base.slice(0, 14)),
+    };
+})();
 
 // ==========================================================================
 // STORE: gercek mod (Firebase) ve demo mod (bellek) icin ayni arayuz
@@ -120,8 +135,12 @@ function createFirebaseStore() {
             document.body.appendChild(tag);
         });
     }
+    // Ders oturumuna ait dinleyiciler (endSession hepsini kapatir)
     const listeners = [];
     const on = (path, cb) => { const ref = db.ref(path); ref.on('value', (s) => cb(s.exists() ? s.val() : null)); listeners.push(ref); };
+    // Panel acik kaldikca suren dinleyiciler (ogrenciler, ders listeleri); ders bitince kapanmaz.
+    // onError: okuma izni yoksa (or. kurallar henuz yayinlanmadi) cagrilir.
+    const keep = (path, cb, onError) => db.ref(path).on('value', (s) => cb(s.exists() ? s.val() : null), onError);
 
     // Bilgisayarin saati ile Firebase sunucu saati arasindaki fark (ms). lastSeen sunucu saatiyle
     // yazildigi icin "kac sn once" hesabi da sunucu saatiyle yapilir; bilgisayarin saati kaymis
@@ -145,9 +164,25 @@ function createFirebaseStore() {
         },
         signOut: () => auth.signOut(),
         async classrooms() { const s = await db.ref('Classrooms').once('value'); return s.exists() ? s.val() : []; },
-        onStudents: (cb) => on('Students', (v) => cb(v || {})),
+        onStudents: (cb) => keep('Students', (v) => cb(v || {})),
         addStudent: (no, name) => db.ref(`Students/${no}`).set(name),
-        deleteStudent: (no) => db.ref(`Students/${no}`).remove(),
+        // Ogrenci silinince kayitli oldugu ders listelerinden de cikar (tek guncelleme)
+        deleteStudent(no, courseKeys = []) {
+            const paths = { [`Students/${no}`]: null };
+            for (const k of courseKeys) paths[`CourseStudents/${k}/${no}`] = null;
+            return db.ref().update(paths);
+        },
+        // Ders listeleri: CourseStudents/{dersKodu}/{ogrenciNo} = true. Okunamazsa cb(null).
+        onEnrollments: (cb) => keep('CourseStudents', (v) => cb(v || {}), (err) => {
+            console.warn('Ders listeleri okunamadi:', err && err.code);
+            cb(null);
+        }),
+        setEnrollment: (key, no, enrolled) => db.ref(`CourseStudents/${key}/${no}`).set(enrolled ? true : null),
+        enrollMany(key, nos, enrolled = true) {
+            const paths = {};
+            for (const no of nos) paths[`CourseStudents/${key}/${no}`] = enrolled ? true : null;
+            return db.ref().update(paths);
+        },
         // Telefon degistiren ogrenci: sunucudaki anahtar kopyasi ve "anahtar olusturuldu"
         // isareti silinir. Ogrenci yeni telefondan girince uygulama yeni anahtar uretir.
         // Eski telefondaki anahtar sunucuda karsiligi kalmadigi icin artik ise yaramaz.
@@ -187,6 +222,9 @@ function createFirebaseStore() {
 function createDemoStore() {
     let students = { ...DemoData.students };
     let studentCb = () => {};
+    const enrollments = Object.fromEntries(Object.entries(DemoData.enrollments).map(([k, v]) => [k, { ...v }]));
+    let enrollCb = () => {};
+    const emitEnrollments = () => enrollCb(JSON.parse(JSON.stringify(enrollments)));
     let presence = {};
     let presenceCb = () => {};
     let ml = {};
@@ -211,12 +249,27 @@ function createDemoStore() {
         async classrooms() { return DemoData.classrooms; },
         onStudents(cb) { studentCb = cb; emitStudents(); },
         async addStudent(no, name) { students[no] = name; emitStudents(); },
-        async deleteStudent(no) { delete students[no]; emitStudents(); },
+        async deleteStudent(no, courseKeys = []) {
+            delete students[no];
+            for (const k of courseKeys) if (enrollments[k]) delete enrollments[k][no];
+            emitStudents(); emitEnrollments();
+        },
+        onEnrollments(cb) { enrollCb = cb; emitEnrollments(); },
+        async setEnrollment(key, no, enrolled) { await this.enrollMany(key, [no], enrolled); },
+        async enrollMany(key, nos, enrolled = true) {
+            const list = enrollments[key] || (enrollments[key] = {});
+            for (const no of nos) { if (enrolled) list[no] = true; else delete list[no]; }
+            emitEnrollments();
+        },
         async resetDevice() { return 'reset'; },   // demo: hicbir sey silinmez
-        async startSession() {
+        async startSession(room, course) {
             presence = {}; ml = {};
+            // Demo senaryosu: derse kayitli olanlar + derse kayitli olmayan ama sinifa giren ogrenci
+            const list = enrollments[courseKey(course)];
+            const listed = list && Object.keys(list).length ? list : null;
             for (const [no, s] of Object.entries(DemoData.live)) {
                 if (!students[no]) continue;
+                if (listed && !listed[no] && no !== '232801137') continue;
                 if (s.state === 'in') {
                     presence[no] = {
                         status: 'IN_CLASS', rssi: -60 - (Number(no) % 17),
@@ -280,10 +333,54 @@ const state = {
     lessonStart: null,
     timers: [],
     filter: 'all',
+    enrollments: {},            // CourseStudents: dersKodu -> { ogrenciNo: true }
+    enrollmentError: false,     // ders listeleri okunamadi (kurallar yayinlanmamis olabilir)
 };
 
 const courseCode = (course) => course.split(' - ')[0];
 const courseName = (course) => course.split(' - ')[1] || course;
+// Veritabani anahtari olarak ders kodu ("SE 3114"); Firebase'in yasakladigi . # $ [ ] / karakterleri _ olur
+const courseKey = (course) => courseCode(course).trim().replace(/[.#$[\]/]/g, '_');
+
+// ==========================================================================
+// DERS LISTELERI (hangi ogrenci hangi derse kayitli)
+// --------------------------------------------------------------------------
+// Bir dersin listesi varsa yoklamada SADECE o listedeki ogrenciler gosterilir ve sayilir; listede
+// olmayan ama sinifta gorunen ogrenci ayrica uyari olarak gosterilir. Listesi olmayan (bos) derste
+// eski davranis surer: tum kayitli ogrenciler (Students) gosterilir.
+// ==========================================================================
+function enrolledSet(course) {
+    const list = course ? state.enrollments[courseKey(course)] : null;
+    return list && Object.keys(list).length ? new Set(Object.keys(list)) : null;
+}
+
+// Aktif dersin yoklama listesi (ogrenci numaralari)
+function rosterNos() {
+    const set = enrolledSet(state.course);
+    return set ? [...set] : Object.keys(state.studentPool);
+}
+
+// Derse kayitli olmadigi halde su an sinifta gorunenler (sadece dersin listesi varsa)
+function unenrolledPresent() {
+    const set = enrolledSet(state.course);
+    if (!set || state.lessonStatus === 'IDLE') return [];
+    return Object.keys(state.presence).filter((no) => !set.has(no) && isInClass(no)).sort();
+}
+
+// Ogrencinin kayitli oldugu dersler (ogretmenin derslerinden)
+const coursesOf = (no) => state.teacher.courses.filter((c) => state.enrollments[courseKey(c)]?.[no]);
+
+function writeError(e) {
+    toast(e && (e.code === 'PERMISSION_DENIED' || String(e.message || '').includes('permission_denied'))
+        ? 'Veritabanı kuralları bu işleme izin vermedi. Güncel kurallar Firebase\'e yüklendi mi?'
+        : 'Firebase bağlantı hatası.', 'danger');
+}
+
+async function deleteStudentConfirmed(no) {
+    if (!confirm(`"${state.studentPool[no]}" (${no}) kalıcı olarak silinecek. Emin misiniz?`)) return;
+    const keys = Object.keys(state.enrollments).filter((k) => state.enrollments[k]?.[no]);
+    try { await Store.deleteStudent(no, keys); toast('Öğrenci silindi.', 'warning'); } catch (e) { writeError(e); }
+}
 
 // ==========================================================================
 // SAAT VE DONEM
@@ -359,6 +456,14 @@ async function openPanel() {
     Store.onStudents((pool) => {
         state.studentPool = pool;
         if (!$('modal-students').classList.contains('hidden')) renderStudentModal();
+        if (!$('modal-roster').classList.contains('hidden')) renderRosterModal();
+        render();
+    });
+    Store.onEnrollments((v) => {
+        state.enrollmentError = v === null;
+        state.enrollments = v || {};
+        if (!$('modal-students').classList.contains('hidden')) renderStudentModal();
+        if (!$('modal-roster').classList.contains('hidden')) renderRosterModal();
         render();
     });
 
@@ -487,21 +592,104 @@ function renderCourses() {
     $('course-grid').innerHTML = list.length === 0 ? emptyState('fa-book', 'Kayıt bulunamadı.') : list.map((c) => {
         const s = Store.schedule(courseCode(c));
         const rate = DEMO ? DemoData.courseRates[courseCode(c)] : null;
+        const enrolled = enrolledSet(c);
         return `<div class="course-card" data-course="${esc(c)}">
             <div class="top"><span>${esc(courseCode(c))}</span><h3>${esc(courseName(c))}</h3></div>
             <div class="body">
                 <div><i class="fa-solid fa-user-tie"></i> ${esc(state.teacher.name)}</div>
                 <div><i class="fa-regular fa-clock"></i> ${s ? `${DAYS[s.day]} ${s.start} - ${s.end}` : 'Program tanımlı değil'}</div>
                 <div><i class="fa-solid fa-location-dot"></i> ${s ? `Derslik ${esc(s.room)}` : 'Derslik oturumda seçilir'}</div>
+                <div><i class="fa-solid fa-users"></i> ${enrolled ? `${enrolled.size} kayıtlı öğrenci` : 'Öğrenci listesi yok (tüm öğrenciler)'}</div>
             </div>
             <div class="foot">
                 ${rate !== null && rate !== undefined ? `<span class="badge" style="background:#f1f3f8;color:${pctColor(rate)}">Devam %${rate}</span>` : '<span></span>'}
-                <span class="badge badge-navy"><i class="fa-solid fa-play"></i> Yoklama başlat</span>
+                <span class="foot-actions">
+                    <button class="btn btn-light btn-sm" data-roster="${esc(c)}" title="Bu derse kayıtlı öğrencileri düzenle"><i class="fa-solid fa-list-check"></i> Öğrenci listesi</button>
+                    <span class="badge badge-navy"><i class="fa-solid fa-play"></i> Yoklama başlat</span>
+                </span>
             </div>
         </div>`;
     }).join('');
     $('course-grid').querySelectorAll('[data-course]').forEach((card) => card.addEventListener('click', () => openRoomModal(card.dataset.course)));
+    $('course-grid').querySelectorAll('[data-roster]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();   // kartin "yoklama baslat" tiklamasi calismasin
+        openRosterModal(b.dataset.roster);
+    }));
 }
+
+// ---------------------------------------------------------------- Ders listesi penceresi
+let rosterCourse = null;
+
+function openRosterModal(course) {
+    rosterCourse = course;
+    $('roster-course-title').innerText = course;
+    $('roster-search').value = '';
+    $('roster-bulk').value = '';
+    renderRosterModal();
+    $('modal-roster').classList.remove('hidden');
+}
+
+function renderRosterModal() {
+    if (!rosterCourse) return;
+    const key = courseKey(rosterCourse);
+    const list = state.enrollments[key] || {};
+    const q = $('roster-search').value.trim().toLocaleLowerCase('tr-TR');
+    const count = Object.keys(list).length;
+    $('roster-count').innerText = `${count} öğrenci listede`;
+    $('roster-note').innerHTML = state.enrollmentError
+        ? '<i class="fa-solid fa-triangle-exclamation"></i> Ders listeleri okunamadı. Güncel veritabanı kuralları Firebase\'e yüklenmemiş olabilir.'
+        : count === 0
+            ? '<i class="fa-solid fa-circle-info"></i> Liste boş: bu dersin yoklamasında tüm kayıtlı öğrenciler gösterilir. İşaretlediğiniz öğrenciler listeye eklenir.'
+            : '<i class="fa-solid fa-circle-info"></i> Yoklamada sadece listedeki öğrenciler gösterilir. Listede olmayan ama sınıfta görünen öğrenci ayrıca uyarı olarak çıkar.';
+    $('roster-note').className = `info-note${state.enrollmentError ? ' info-note-warn' : ''}`;
+    const rows = Object.entries(state.studentPool)
+        .filter(([no, name]) => !q || no.includes(q) || String(name).toLocaleLowerCase('tr-TR').includes(q))
+        .sort((a, b) => (list[b[0]] ? 1 : 0) - (list[a[0]] ? 1 : 0) || a[0].localeCompare(b[0]));
+    // Listede olup Students'tan silinmis numaralar (or. Console'dan elle silinmis)
+    const orphans = Object.keys(list).filter((no) => !state.studentPool[no] && (!q || no.includes(q)));
+    $('roster-list').innerHTML = rows.length + orphans.length === 0
+        ? `<tr><td colspan="3">${emptyState('fa-users', Object.keys(state.studentPool).length ? 'Aramaya uyan öğrenci yok.' : 'Kayıtlı öğrenci yok. Önce öğrenci ekleyin.')}</td></tr>`
+        : [...rows, ...orphans.map((no) => [no, 'Kayıt dışı'])].map(([no, name]) =>
+            `<tr><td style="width:44px"><input type="checkbox" class="check" data-roster-no="${esc(no)}" ${list[no] ? 'checked' : ''} aria-label="${esc(no)} derse kayıtlı"></td>
+             <td><strong>${esc(no)}</strong></td><td>${esc(name)}</td></tr>`).join('');
+    $('roster-list').querySelectorAll('[data-roster-no]').forEach((c) => c.addEventListener('change', () => {
+        Store.setEnrollment(key, c.dataset.rosterNo, c.checked).catch((e) => { c.checked = !c.checked; writeError(e); });
+    }));
+}
+
+$('roster-search').addEventListener('input', renderRosterModal);
+$('btn-close-roster').addEventListener('click', () => { $('modal-roster').classList.add('hidden'); rosterCourse = null; });
+
+// Gorunen (aramaya uyan) ogrencilerin hepsini ekle / cikar
+function visibleRosterNos() {
+    return [...$('roster-list').querySelectorAll('[data-roster-no]')].map((c) => c.dataset.rosterNo);
+}
+$('btn-roster-all').addEventListener('click', () => {
+    const nos = visibleRosterNos().filter((no) => state.studentPool[no]);
+    if (nos.length === 0) return;
+    Store.enrollMany(courseKey(rosterCourse), nos, true).then(() => toast(`${nos.length} öğrenci listeye eklendi.`, 'success'), writeError);
+});
+$('btn-roster-none').addEventListener('click', () => {
+    const nos = visibleRosterNos();
+    if (nos.length === 0) return;
+    if (!confirm(`Görünen ${nos.length} öğrenci bu dersin listesinden çıkarılacak (öğrenciler silinmez). Devam edilsin mi?`)) return;
+    Store.enrollMany(courseKey(rosterCourse), nos, false).then(() => toast('Seçilen öğrenciler listeden çıkarıldı.', 'warning'), writeError);
+});
+
+// Toplu ekleme: OBS'den kopyalanan listeyi yapistirma (6-12 haneli numaralar ayiklanir)
+$('btn-roster-bulk').addEventListener('click', async () => {
+    const found = [...new Set($('roster-bulk').value.match(/\b[0-9]{6,12}\b/g) || [])];
+    if (found.length === 0) { toast('Metinde öğrenci numarası bulunamadı.', 'warning'); return; }
+    const known = found.filter((no) => state.studentPool[no]);
+    const unknown = found.filter((no) => !state.studentPool[no]);
+    try {
+        if (known.length) await Store.enrollMany(courseKey(rosterCourse), known, true);
+        $('roster-bulk').value = unknown.join('\n');
+        toast(unknown.length
+            ? `${known.length} öğrenci eklendi. ${unknown.length} numara kayıtlı öğrenciler arasında yok (kutuda bırakıldı); önce Öğrenciler sekmesinden ekleyin.`
+            : `${known.length} öğrenci listeye eklendi.`, unknown.length ? 'warning' : 'success');
+    } catch (e) { writeError(e); }
+});
 $('course-search').addEventListener('input', renderCourses);
 
 function openRoomModal(course) {
@@ -527,7 +715,7 @@ $('btn-confirm-start').addEventListener('click', async () => {
     state.totalChecks = 0;
     state.logs = {};
     state.lessonStart = new Date();
-    for (const no in state.studentPool) state.logs[no] = { presentCount: 0, records: [] };
+    for (const no of rosterNos()) state.logs[no] = { presentCount: 0, records: [] };
 
     await Store.startSession(state.room, state.course);
 
@@ -603,7 +791,7 @@ function takeSample() {
     if (state.lessonStatus !== 'CHECKIN_OPEN') { render(); return; }
     state.totalChecks++;
     const now = new Date().toLocaleTimeString('tr-TR');
-    for (const no in state.studentPool) {
+    for (const no of rosterNos()) {
         const log = state.logs[no] || (state.logs[no] = { presentCount: 0, records: [] });
         const inClass = isInClass(no);
         if (inClass) { log.presentCount++; state.checkedIn[no] = true; }
@@ -641,7 +829,9 @@ function setStatusBadge() {
 
 function renderAttendance() {
     if (state.lessonStatus === 'IDLE') return;
-    const infos = Object.keys(state.studentPool).map(studentInfo);
+    const roster = rosterNos();
+    const listed = !!enrolledSet(state.course);
+    const infos = roster.map(studentInfo);
     const count = (s) => infos.filter((i) => i.st === s).length;
     const present = infos.filter((i) => i.st !== 'absent');
     const avg = present.length ? Math.round(present.reduce((a, i) => a + i.pct, 0) / present.length) : 0;
@@ -662,8 +852,12 @@ function renderAttendance() {
         .filter((i) => !q || i.name.toLocaleLowerCase('tr-TR').includes(q) || i.no.includes(q))
         .sort((a, b) => ({ in: 0, left: 1, absent: 2 }[a.st] - { in: 0, left: 1, absent: 2 }[b.st]) || b.pct - a.pct);
 
+    $('roster-hint').innerHTML = listed
+        ? `<i class="fa-solid fa-list-check"></i> Bu dersin listesindeki ${roster.length} öğrenci gösteriliyor.`
+        : '<i class="fa-solid fa-circle-info"></i> Bu dersin öğrenci listesi tanımlı değil; tüm kayıtlı öğrenciler gösteriliyor. Listeyi Derslerim → Öğrenci listesi\'nden oluşturabilirsiniz.';
+
     $('student-grid').innerHTML = shown.length === 0
-        ? emptyState('fa-users-slash', Object.keys(state.studentPool).length === 0 ? 'Kayıtlı öğrenci yok. "Öğrenciler" butonundan ekleyebilirsiniz.' : 'Bu filtreye uyan öğrenci yok.')
+        ? emptyState('fa-users-slash', roster.length === 0 ? 'Kayıtlı öğrenci yok. "Öğrenciler" butonundan ekleyebilirsiniz.' : 'Bu filtreye uyan öğrenci yok.')
         : shown.map((i) => {
             const [label, cls, icon] = ST_LABEL[i.st];
             return `<div class="student-card st-${i.st}" data-student="${esc(i.no)}">
@@ -680,6 +874,21 @@ function renderAttendance() {
             </div>`;
         }).join('');
     $('student-grid').querySelectorAll('[data-student]').forEach((c) => c.addEventListener('click', () => openStudentDetail(c.dataset.student)));
+
+    // Derse kayitli olmayan ama sinifta gorunenler: sayilmaz, ogretmen isterse listeye ekler
+    const outsiders = unenrolledPresent();
+    $('unenrolled-panel').classList.toggle('hidden', outsiders.length === 0);
+    $('unenrolled-list').innerHTML = outsiders.map((no) => `<div class="list-row" data-unenrolled="${esc(no)}">
+        <div class="initials">${esc(initials(state.studentPool[no] || '?'))}</div>
+        <div class="grow"><div class="title">${esc(state.studentPool[no] || 'Kayıt dışı')}</div><div class="muted small">${esc(no)} · ${lastSeenText(no)}</div></div>
+        <button class="btn btn-light btn-sm" data-enroll="${esc(no)}"><i class="fa-solid fa-user-plus"></i> Derse ekle</button>
+    </div>`).join('');
+    $('unenrolled-list').querySelectorAll('[data-enroll]').forEach((b) => b.addEventListener('click', () => {
+        const no = b.dataset.enroll;
+        if (!confirm(`${state.studentPool[no] || no} (${no}) bu dersin öğrenci listesine eklensin mi?`)) return;
+        Store.setEnrollment(courseKey(state.course), no, true)
+            .then(() => toast(`${state.studentPool[no] || no} derse eklendi.`, 'success'), writeError);
+    }));
 }
 
 document.querySelectorAll('#student-filter button').forEach((b) => b.addEventListener('click', () => {
@@ -731,8 +940,12 @@ function openStudentDetail(no) {
     const code = state.course ? courseCode(state.course) : courseCode(state.teacher.courses[0] || '');
     const hist = Store.history(code, no);
 
+    const enrolledCourses = coursesOf(no);
     let html = `<div class="modal-title-row"><div class="detail-head"><div class="initials">${esc(initials(name))}</div>
-        <div><h3 style="font-size:18px">${esc(name)}</h3><div class="muted">${esc(no)}</div></div></div>
+        <div><h3 style="font-size:18px">${esc(name)}</h3><div class="muted">${esc(no)}</div>
+        <div class="detail-courses">${enrolledCourses.length
+            ? enrolledCourses.map((c) => `<span class="badge badge-navy" title="${esc(c)}">${esc(courseCode(c))}</span>`).join(' ')
+            : '<span class="muted small">Hiçbir dersin listesinde değil</span>'}</div></div></div>
         <button class="btn-icon" id="btn-close-detail" title="Kapat"><i class="fa-solid fa-xmark fa-lg"></i></button></div>`;
 
     if (info) {
@@ -806,7 +1019,10 @@ $('modal-student-detail').addEventListener('click', (e) => { if (e.target.id ===
 function collectAlerts() {
     const alerts = [];
     if (state.lessonStatus !== 'IDLE') {
-        for (const no in state.studentPool) {
+        for (const no of unenrolledPresent()) {
+            alerts.push({ no, type: 'unenrolled', title: 'Derse kayıtlı değil', text: `${state.room} dersliğinde görünüyor ama ${courseCode(state.course)} dersinin öğrenci listesinde yok; yoklamada sayılmıyor.` });
+        }
+        for (const no of rosterNos()) {
             const i = studentInfo(no);
             if (i.mlOutside) alerts.push({ no, type: 'ml', title: 'Sınıf dışında olabilir', text: `${state.room} dersliğinde görünüyor, ancak makine öğrenmesi modeli sinyal örüntüsüne göre sınıfın dışında olabileceğini tahmin ediyor.` });
             if (i.st === 'left' && i.pct < PASS_PERCENT) alerts.push({ no, type: 'left', title: 'Dersten erken ayrıldı', text: `Katılım %${i.pct}; %${PASS_PERCENT} devam şartının altında.` });
@@ -826,6 +1042,7 @@ const ALERT_STYLE = {
     left: ['fa-person-walking-arrow-right', 'background:#fff4e0;color:var(--warning)', 'Katılım'],
     signal: ['fa-wave-square', 'background:#e3f4fc;color:var(--sky)', 'Anomali tespiti'],
     limit: ['fa-user-clock', 'background:#fdecee;color:var(--red)', 'Devamsızlık'],
+    unenrolled: ['fa-user-slash', 'background:#fff4e0;color:var(--warning)', 'Ders listesi'],
 };
 
 function renderAlerts() {
@@ -857,18 +1074,22 @@ $('btn-add-student').addEventListener('click', async () => {
     const no = $('new-student-no').value.trim();
     const name = $('new-student-name').value.trim();
     if (!no || !name) { toast('Öğrenci no ve adını eksiksiz girin.', 'warning'); return; }
+    if (!/^[0-9]{6,12}$/.test(no)) { toast('Öğrenci numarası 6–12 haneli bir sayı olmalı.', 'warning'); return; }
     if (state.studentPool[no]) { toast(`${no} numaralı öğrenci zaten kayıtlı.`, 'warning'); return; }
     try {
         await Store.addStudent(no, name);
+        // Aktif dersin listesi varsa yeni ogrenci o derse de eklenir (yoksa ekranda gorunmezdi)
+        if (state.course && enrolledSet(state.course)) await Store.setEnrollment(courseKey(state.course), no, true);
         $('new-student-no').value = '';
         $('new-student-name').value = '';
         toast(`${name} eklendi.`, 'success');
-    } catch { toast('Firebase bağlantı hatası.', 'danger'); }
+    } catch (e) { writeError(e); }
 });
 
+// Aktif yoklamadaki "Ogrenciler" penceresi: bu dersin listesi (liste yoksa tum ogrenciler)
 function renderStudentModal() {
     const active = state.lessonStatus !== 'IDLE';
-    const entries = Object.entries(state.studentPool);
+    const entries = rosterNos().map((no) => [no, state.studentPool[no] || 'Kayıt dışı']).sort((a, b) => a[0].localeCompare(b[0]));
     $('modal-student-count').innerText = `${entries.length} öğrenci`;
     $('modal-student-thead').innerHTML = `<tr><th>Öğrenci No</th><th>Ad Soyad</th>${active ? '<th>Yoklama</th>' : ''}<th style="text-align:right">Sil</th></tr>`;
     if (entries.length === 0) {
@@ -890,11 +1111,7 @@ function renderStudentModal() {
         renderStudentModal();
         render();
     }));
-    $('modal-student-list').querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
-        const no = b.dataset.delete;
-        if (!confirm(`"${state.studentPool[no]}" (${no}) kalıcı olarak silinecek. Emin misiniz?`)) return;
-        try { await Store.deleteStudent(no); toast('Öğrenci silindi.', 'warning'); } catch { toast('Firebase bağlantı hatası.', 'danger'); }
-    }));
+    $('modal-student-list').querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', () => deleteStudentConfirmed(b.dataset.delete)));
 }
 
 // ==========================================================================
@@ -908,18 +1125,19 @@ function renderStudents() {
         .sort((a, b) => a[0].localeCompare(b[0]));
     $('students-count').innerText = `${all.length} öğrenci`;
     if (rows.length === 0) {
-        $('students-list').innerHTML = `<tr><td colspan="3">${emptyState('fa-users', all.length ? 'Aramaya uyan öğrenci yok.' : 'Kayıtlı öğrenci yok.')}</td></tr>`;
+        $('students-list').innerHTML = `<tr><td colspan="4">${emptyState('fa-users', all.length ? 'Aramaya uyan öğrenci yok.' : 'Kayıtlı öğrenci yok.')}</td></tr>`;
         return;
     }
-    $('students-list').innerHTML = rows.map(([no, name]) =>
-        `<tr class="clickable" data-student="${esc(no)}"><td><strong>${esc(no)}</strong></td><td>${esc(name)}</td>
-         <td style="text-align:right"><button class="btn-icon" data-delete="${esc(no)}" title="Öğrenciyi sil"><i class="fa-solid fa-trash-can"></i></button></td></tr>`).join('');
+    $('students-list').innerHTML = rows.map(([no, name]) => {
+        const codes = coursesOf(no).map(courseCode);
+        return `<tr class="clickable" data-student="${esc(no)}"><td><strong>${esc(no)}</strong></td><td>${esc(name)}</td>
+         <td>${codes.length ? codes.map((c) => `<span class="badge badge-navy">${esc(c)}</span>`).join(' ') : '<span class="muted small">–</span>'}</td>
+         <td style="text-align:right"><button class="btn-icon" data-delete="${esc(no)}" title="Öğrenciyi sil"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+    }).join('');
     $('students-list').querySelectorAll('[data-student]').forEach((r) => r.addEventListener('click', () => openStudentDetail(r.dataset.student)));
-    $('students-list').querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async (e) => {
+    $('students-list').querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', (e) => {
         e.stopPropagation();   // tiklama satira gitmesin (detay penceresi acilmasin)
-        const no = b.dataset.delete;
-        if (!confirm(`"${state.studentPool[no]}" (${no}) kalıcı olarak silinecek. Emin misiniz?`)) return;
-        try { await Store.deleteStudent(no); toast('Öğrenci silindi.', 'warning'); } catch { toast('Firebase bağlantı hatası.', 'danger'); }
+        deleteStudentConfirmed(b.dataset.delete);
     }));
 }
 $('students-search').addEventListener('input', renderStudents);
@@ -945,7 +1163,7 @@ $('btn-students-add').addEventListener('click', async () => {
 $('btn-export').addEventListener('click', () => {
     if (state.lessonStatus === 'CHECKIN_OPEN') { toast('Rapor almak için önce çıkış yoklamasını başlatın.', 'warning'); return; }
     const rows = [['Öğrenci No', 'Ad Soyad', 'Katılım Yüzdesi', 'Sınıfta Geçen Süre (dk)', 'Nihai Durum', 'Derslik', 'Ders']];
-    for (const no in state.studentPool) {
+    for (const no of rosterNos()) {
         const i = studentInfo(no);
         rows.push([no, i.name, `%${i.pct}`, i.minutes, i.finalStatus || 'YOK', state.room, state.course]);
     }

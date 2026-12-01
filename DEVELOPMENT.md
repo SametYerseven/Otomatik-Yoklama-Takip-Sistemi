@@ -114,10 +114,19 @@ değiştirilebilir.
    (ilk seferde `cd functions; npm install` ve `cd tests; npm install`; ESP32 takılı değilse
    o adım atlanır, Talha'nın kartı COM9 ise `-Port COM9`). Testlerin ayrıntısı: `docs/test_plan.md`.
 
-**Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); ders bazında öğrenci listesi
-(şu an derse kayıtlı olmayan ama `Students`'ta olan biri de "var" görünebilir); güncel kuralların
-(`RoomSecrets`, `CheckInFailures`, 2026-11-29 `StudentNumbers`/`studentNo` güvenlik düzeltmesi) canlıya
-yayınlanması (Blaze'e geçişte); hoca için gerçek öğretmen hesabı.
+**Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); güncel kuralların
+(`RoomSecrets`, `CheckInFailures`, 2026-11-29 `StudentNumbers`/`studentNo` güvenlik düzeltmesi,
+2026-12-01 `CourseStudents`) canlıya yayınlanması; hoca için gerçek öğretmen hesabı.
+
+**Ders bazında öğrenci listesi (Samet, 2026-12-01, sadece web paneli; mobil ve `checkIn` değişmedi):**
+yeni düğüm `CourseStudents/{ders kodu}/{öğrenci no}: true` (aşağıda "Mevcut veritabanı düğümleri").
+Panelde Derslerim → ders kartı → **"Öğrenci listesi"** (işaretle/kaldır, arama, OBS listesini yapıştırarak
+toplu ekleme). Listesi olan derste yoklama ekranı, sayaçlar, uyarılar ve Excel **sadece o listedeki**
+öğrencileri gösterir; listede olmayan ama sınıfta görünen öğrenci sayılmaz, ayrı bir "Derse kayıtlı değil"
+bölümünde ve Uyarılar'da çıkar ("Derse ekle" butonu). **Listesi boş derste eski davranış sürer** (tüm
+`Students`). Öğrenciler sekmesinde "Dersler" sütunu, öğrenci detayında ders etiketleri; öğrenci silinince
+ders listelerinden de çıkar. Kurallar okunamazsa (canlıya yayınlanmadıysa) panel bozulmaz, tüm öğrencileri
+gösterir ve liste penceresinde uyarı verir. Testli: demo Playwright (yeni 3 test), kural testi, tam takım.
 
 ## Bekleyen işler
 
@@ -269,7 +278,8 @@ functions/                   Aşama 3 Cloud Functions (Node.js 22, firebase-func
                              bir checkIn; biri 3 dk sonra susar). Test hesap bilgileri dosyada
   node_modules/              git'te yok; `cd functions; npm install` ile kurulur
 web/                         Öğretmen paneli (HTML/JS, Firebase JS SDK v8, SheetJS ile Excel).
-                             Açık tema + CBÜ laciverti. Görünümler: Genel Bakış, Derslerim,
+                             Açık tema + CBÜ laciverti. Görünümler: Genel Bakış, Derslerim
+                             (ders kartında "Öğrenci listesi" → CourseStudents),
                              Öğrenciler (liste, ekle/sil), Aktif Yoklama (öğrenci kartları), Uyarılar;
                              öğrenci detay penceresi (Cihazı sıfırla).
                              app.js'te tüm DB işlemleri `Store` üzerinden; `?demo=1` ile bellekteki
@@ -492,7 +502,10 @@ kurallardan çıkarıldı.
 - `Teachers/{username}`: `{ name, courses[] }`. Panel giriş için artık Firebase Auth
   (e-posta/şifre) kullanıyor; eski `password` alanı 2026-11-18'de canlıdan silindi.
 - `Classrooms`: dizi, örn. `["203","204","205","Amfi 1","Lab 2"]` (beacon için sayı olmalı)
-- `Students/{studentNo}`: `"Ad Soyad"` (düz string)
+- `Students/{studentNo}`: `"Ad Soyad"` (düz string) — tüm öğrencilerin ad listesi (derslerden bağımsız)
+- `CourseStudents/{courseCode}/{studentNo}`: `true` — o derse kayıtlı öğrenciler (2026-12-01). Anahtar
+  ders kodu (`"SE 3114"`, `Teachers.courses`'taki `"KOD - Ad"`ın ilk kısmı; `. # $ [ ] /` → `_`).
+  Sadece öğretmen okur/yazar; değer `true`, numara 6–12 rakam. Listesi boş ders = tüm `Students`.
 - `Presence/{classroom}/{studentNo}`: `{ status: "IN_CLASS", rssi, lastSeen, lastSlot, checkInTime, manual? }`
   (Aşama 3'te `checkIn` fonksiyonu yazar; eski `mac`/`leaveTime` alanları artık yazılmaz).
   Panel (`isInClass`) öğrenciyi **`status === "IN_CLASS"` ve (`manual` ya da son `lastSeen`

@@ -152,7 +152,12 @@
                         <input type="text" id="student-search" placeholder="Öğrenci ara...">
                     </div>
                 </div>
+                <div class="info-note" id="roster-hint"></div>
                 <div class="student-grid" id="student-grid"></div>
+                <div class="panel hidden" id="unenrolled-panel">
+                    <div class="panel-head"><h3><i class="fa-solid fa-user-slash"></i> Derse kayıtlı değil ama sınıfta görünüyor</h3><span class="muted small">Yoklamada sayılmaz</span></div>
+                    <div id="unenrolled-list"></div>
+                </div>
             </section>
 
             <!-- ÖĞRENCİLER -->
@@ -171,7 +176,7 @@
                         </div>
                     </div>
                     <table class="modern-table">
-                        <thead><tr><th>Öğrenci No</th><th>Ad Soyad</th><th style="text-align:right">Sil</th></tr></thead>
+                        <thead><tr><th>Öğrenci No</th><th>Ad Soyad</th><th>Dersler</th><th style="text-align:right">Sil</th></tr></thead>
                         <tbody id="students-list"></tbody>
                     </table>
                 </div>
@@ -223,6 +228,39 @@
             </div>
             <div class="modal-actions">
                 <button id="btn-close-students" class="btn btn-light btn-block">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DERS LİSTESİ (hangi öğrenciler bu derse kayıtlı) -->
+    <div id="modal-roster" class="modal-overlay hidden">
+        <div class="modal-box modal-wide">
+            <div class="modal-title-row">
+                <div><h3>Ders öğrenci listesi</h3><p id="roster-course-title" class="muted"></p></div>
+                <span class="chip" id="roster-count">0 öğrenci listede</span>
+            </div>
+            <div class="info-note" id="roster-note"></div>
+            <div class="roster-toolbar">
+                <div class="search-bar">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="roster-search" placeholder="No veya ada göre ara...">
+                </div>
+                <button id="btn-roster-all" class="btn btn-light btn-sm"><i class="fa-solid fa-check-double"></i> Görünenleri ekle</button>
+                <button id="btn-roster-none" class="btn btn-light btn-sm"><i class="fa-solid fa-xmark"></i> Görünenleri çıkar</button>
+            </div>
+            <div class="table-scroll">
+                <table class="modern-table">
+                    <thead><tr><th></th><th>Öğrenci No</th><th>Ad Soyad</th></tr></thead>
+                    <tbody id="roster-list"></tbody>
+                </table>
+            </div>
+            <details class="roster-bulk">
+                <summary>Numara listesi yapıştırarak ekle</summary>
+                <textarea id="roster-bulk" rows="4" placeholder="OBS'den kopyaladığınız listeyi buraya yapıştırın; 6–12 haneli öğrenci numaraları otomatik ayıklanır."></textarea>
+                <button id="btn-roster-bulk" class="btn btn-primary btn-sm"><i class="fa-solid fa-paste"></i> Listeye ekle</button>
+            </details>
+            <div class="modal-actions">
+                <button id="btn-close-roster" class="btn btn-light btn-block">Kapat</button>
             </div>
         </div>
     </div>

@@ -105,6 +105,28 @@ t("Students, Presence, System: sadece ogretmen okur ve yazar", async () => {
   }
 });
 
+t("CourseStudents (ders listeleri): sadece ogretmen okur ve yazar; deger true, anahtar ogrenci numarasi olmali", async () => {
+  const course = "CourseStudents/SE 3114";
+  await can(read(TEACHER, "CourseStudents"));
+  await can(set(TEACHER, `${course}/${ALI.no}`, true));
+  await can(db(TEACHER).ref().update({ [`${course}/${BOB.no}`]: true, [`CourseStudents/SE 4101/${ALI.no}`]: true }));
+  await can(set(TEACHER, `${course}/${BOB.no}`, null));                      // listeden cikarma
+  // Ogrenci silme: Students + ders listeleri tek guncellemede (panelin deleteStudent'i)
+  await can(db(TEACHER).ref().update({ [`Students/${ALI.no}`]: null, [`${course}/${ALI.no}`]: null }));
+  // Bozuk veri
+  await cannot(set(TEACHER, `${course}/${BOB.no}`, "evet"));
+  await cannot(set(TEACHER, `${course}/${BOB.no}`, 1));
+  await cannot(set(TEACHER, `${course}/abc`, true));
+  await cannot(set(TEACHER, `${course}/12345`, true));
+  await cannot(set(TEACHER, course, "liste"));
+  // Ogrenci kendini derse ekleyemez / listeyi okuyamaz; girissiz ve yabanci da
+  for (const [name, who] of Object.entries(ALL)) {
+    if (who === TEACHER) continue;
+    await cannot(read(who, "CourseStudents")).catch(() => { throw new Error(`${name} CourseStudents okuyabildi`); });
+    await cannot(set(who, `${course}/${ALI.no}`, true)).catch(() => { throw new Error(`${name} derse ogrenci ekleyebildi`); });
+  }
+});
+
 t("ogrenci kendi Presence kaydini bile yazamaz (yazma sadece checkIn fonksiyonundan)", async () => {
   await cannot(set(ALI, `Presence/203/${ALI.no}`, { status: "IN_CLASS", manual: true }));
   await cannot(read(ALI, `Presence/203/${ALI.no}`));

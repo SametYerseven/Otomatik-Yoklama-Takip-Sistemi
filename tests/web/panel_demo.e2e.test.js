@@ -42,12 +42,47 @@ t("Derslerim: 5 ders karti, Yoklama baslat -> SE 3114 icin derslik 203 secili ge
   await b.page.click("#btn-cancel-room");
 });
 
+t("ders listeleri: kartta kayitli ogrenci sayisi; listesi olmayan derste 'tum ogrenciler'", async () => {
+  await b.page.click('.sidebar-nav a[data-view="courses"]');
+  assert.match(await b.page.textContent('#course-grid [data-course^="SE 3114"]'), /18 kayıtlı öğrenci/);
+  assert.match(await b.page.textContent('#course-grid [data-course^="SE 3924"]'), /9 kayıtlı öğrenci/);
+  assert.match(await b.page.textContent('#course-grid [data-course^="SE 4523"]'), /Öğrenci listesi yok/);
+});
+
+t("ders listesi penceresi: isaret kaldir/koy, toplu yapistirma; yoklama penceresi acilmaz", async () => {
+  await b.page.click('#course-grid [data-roster^="SE 3924"]');
+  await b.page.waitForSelector("#modal-roster:not(.hidden)");
+  assert.ok(await b.page.isHidden("#modal-room-select"), "liste butonu yoklama baslatmamali");
+  assert.strictEqual(await b.page.textContent("#roster-count"), "9 öğrenci listede");
+  // 232801011 listede (i=0): isareti kaldir -> 8
+  const box = '#roster-list [data-roster-no="232801011"]';
+  assert.ok(await b.page.isChecked(box));
+  await b.page.uncheck(box);
+  await b.page.waitForFunction(() => document.querySelector("#roster-count").textContent === "8 öğrenci listede");
+  // Toplu: biri kayitli (232801011), biri hic yok (999999999) -> bilinmeyen kutuda kalir
+  await b.page.click(".roster-bulk summary");
+  await b.page.fill("#roster-bulk", "232801011 Ahmet Yilmaz\n999999999 Bilinmeyen");
+  await b.page.click("#btn-roster-bulk");
+  await b.page.waitForFunction(() => document.querySelector("#roster-count").textContent === "9 öğrenci listede");
+  assert.strictEqual((await b.page.inputValue("#roster-bulk")).trim(), "999999999");
+  await b.page.click("#btn-close-roster");
+  assert.match(await b.page.textContent('#course-grid [data-course^="SE 3924"]'), /9 kayıtlı öğrenci/);
+});
+
 t("aktif yoklama: 13 Sinifta, 3 Ayrildi, 2 Gelmedi (demo senaryosu)", async () => {
   await h.startLesson(b.page, "SE 3114", 203);
   const stats = await h.sessionStats(b.page);
   assert.deepStrictEqual({ in: stats["Sınıfta"], left: stats["Ayrıldı"], absent: stats["Gelmedi"] }, { in: "13", left: "3", absent: "2" });
   const states = await h.cardStates(b.page);
   assert.strictEqual(Object.keys(states).length, 18);
+});
+
+t("derse kayitli olmayan ama sinifta gorunen (232801137) sayilmaz; ayri bolumde ve Uyarilar'da", async () => {
+  assert.ok(!("232801137" in (await h.cardStates(b.page))), "listede olmayan kart olarak gosterilmemeli");
+  assert.ok(await b.page.isVisible('#unenrolled-list [data-unenrolled="232801137"]'));
+  assert.match(await b.page.textContent("#roster-hint"), /listesindeki 18 öğrenci/);
+  const alerts = await b.page.evaluate(() => collectAlerts().filter((a) => a.type === "unenrolled").map((a) => a.no));
+  assert.deepStrictEqual(alerts, ["232801137"]);
 });
 
 t("150 sn kurali tarayicida: telefonu 4 dk once susan ogrenci (232801039) 'Ayrildi'", async () => {

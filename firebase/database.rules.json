@@ -15,6 +15,15 @@
     "MLPrediction": { ".read": "auth != null && root.child('TeacherAccounts').child(auth.uid).exists()", ".write": false },
     "RFIDCards":    { ".read": "auth != null && root.child('TeacherAccounts').child(auth.uid).exists()", ".write": false },
 
+    "CourseStudents": {
+      ".read": "auth != null && root.child('TeacherAccounts').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('TeacherAccounts').child(auth.uid).exists()",
+      "$course": {
+        ".validate": "newData.hasChildren()",
+        "$studentNo": { ".validate": "$studentNo.matches(/^[0-9]{6,12}$/) && newData.val() === true" }
+      }
+    },
+
     "MLKomut":      { ".read": false, ".write": false },
     "MLSonuclar":   { ".read": false, ".write": false },
 
