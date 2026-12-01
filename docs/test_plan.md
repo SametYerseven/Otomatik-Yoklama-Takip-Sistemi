@@ -137,16 +137,15 @@ fonksiyonda tetikleyici yok + `maxInstances` (maliyet kuralı 1), eski `class-co
 nedenleri yok, MAC yazılmıyor, `firebase.json` ayarları, anonim giriş yok, `?emulator=1` sadece
 localhost'ta, Aşama 3 düğümleri kurallarda kapalı. ✅ 19/19
 
-## 3. Testlerin bulduğu sorun (2026-11-29'da kurallarda düzeltildi, **canlıya YAYINLANMADI**)
+## 3. Testlerin bulduğu sorun (2026-11-29'da kurallarda düzeltildi, 2026-12-01'de canlıya yayınlandı)
 
 **Bir öğrenci, uygulamaya kayıt olmamış bir arkadaşını kendi telefonuyla yoklamaya yazdırabiliyordu.**
 
 > **Durum:** Düzeltme `firebase/database.rules.json`'da yapıldı ve Emulator'da test edildi (3 güvenlik
-> testi + kayıt akışı ve "Cihazı sıfırla"nın bozulmadığını gösteren 3 yeni test geçiyor). Canlı
-> veritabanında **hâlâ eski kurallar** var: Blaze'e geçişte `checkIn` ile birlikte yayınlanacak
-> (Console → Realtime Database → Kurallar'a yapıştırma ya da `firebase deploy --only database`).
-> Yayınlanana kadar açık canlıda duruyor; ancak `checkIn` de henüz canlıda olmadığı için şu an
-> yoklamaya yazdırma mümkün değil.
+> testi + kayıt akışı ve "Cihazı sıfırla"nın bozulmadığını gösteren 3 yeni test geçiyor).
+> 2026-12-01'de `firebase deploy --only database` ile **canlıya yayınlandı** (ders listeleri
+> `CourseStudents` kuralıyla birlikte). Açık canlıda kullanılmadan kapandı: `checkIn` o tarihte henüz
+> canlıda değildi.
 
 - Testler: `database_rules.test.js` → "GUVENLIK: numarası olan öğrenci ikinci numarayı alamamalı",
   "GUVENLIK: profildeki studentNo değiştirilememeli"; `checkin_emulator.test.js` → "GUVENLIK: tek

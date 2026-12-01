@@ -59,7 +59,7 @@ kullanmıyor; saati DS3231'den alıyor.
 Blaze: danışman "gerekmez" dedi ama ekip **Blaze'e geçmeye karar verdi** (2026-11-28); `checkIn`
 fonksiyonunu yayına almak için gerekli. Proje Talha'nın hesabında; ödeme bilgisini ekip girer.
 Geçince: bütçe uyarısı kur → `firebase deploy --only functions` (cleanup policy: evet) →
-kuralları yayınla → gerçek sınıf anahtarı. ESP32 saat kaynağı: **DS3231 RTC** (karar verildi, 2026-11-26'da
+gerçek sınıf anahtarı (kurallar 2026-12-01'de zaten yayınlandı). ESP32 saat kaynağı: **DS3231 RTC** (karar verildi, 2026-11-26'da
 test edildi). Röle saldırısı (sınıftaki birinin kodu 30 sn içinde dışarıya iletmesi) bilinen sınır.
 
 **Cloud Functions maliyet kuralları (Blaze, kullandıkça öde; Aşama 3'te uyulmalı):**
@@ -114,9 +114,13 @@ değiştirilebilir.
    (ilk seferde `cd functions; npm install` ve `cd tests; npm install`; ESP32 takılı değilse
    o adım atlanır, Talha'nın kartı COM9 ise `-Port COM9`). Testlerin ayrıntısı: `docs/test_plan.md`.
 
-**Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); güncel kuralların
-(`RoomSecrets`, `CheckInFailures`, 2026-11-29 `StudentNumbers`/`studentNo` güvenlik düzeltmesi,
-2026-12-01 `CourseStudents`) canlıya yayınlanması; hoca için gerçek öğretmen hesabı.
+**Ortak karar bekleyenler:** Blaze'e geçiş (karar verildi, ödeme ekipte); hoca için gerçek öğretmen hesabı.
+
+**Canlı kurallar güncel (2026-12-01, Samet):** `firebase/database.rules.json` olduğu gibi
+`firebase deploy --only database` ile yayınlandı: `RoomSecrets`, `CheckInFailures`, 2026-11-29
+`StudentNumbers`/`studentNo` güvenlik düzeltmesi ve `CourseStudents`. Kurallar artık Console'a elle
+yapıştırılmıyor; dosya değişince aynı komutla yayınlanır (kullanıcıya sorarak). **Talha:** mobil kayıt akışı
+yeni kurallarla Emulator'da testli; telefonda yeni bir hesapla kayıt + giriş bir kez denenmeli.
 
 **Ders bazında öğrenci listesi (Samet, 2026-12-01, sadece web paneli; mobil ve `checkIn` değişmedi):**
 yeni düğüm `CourseStudents/{ders kodu}/{öğrenci no}: true` (aşağıda "Mevcut veritabanı düğümleri").
@@ -125,7 +129,7 @@ toplu ekleme). Listesi olan derste yoklama ekranı, sayaçlar, uyarılar ve Exce
 öğrencileri gösterir; listede olmayan ama sınıfta görünen öğrenci sayılmaz, ayrı bir "Derse kayıtlı değil"
 bölümünde ve Uyarılar'da çıkar ("Derse ekle" butonu). **Listesi boş derste eski davranış sürer** (tüm
 `Students`). Öğrenciler sekmesinde "Dersler" sütunu, öğrenci detayında ders etiketleri; öğrenci silinince
-ders listelerinden de çıkar. Kurallar okunamazsa (canlıya yayınlanmadıysa) panel bozulmaz, tüm öğrencileri
+ders listelerinden de çıkar. Kurallar ve site 2026-12-01'de canlıda. Kurallar okunamazsa panel bozulmaz, tüm öğrencileri
 gösterir ve liste penceresinde uyarı verir. Testli: demo Playwright (yeni 3 test), kural testi, tam takım.
 
 ## Bekleyen işler
@@ -457,7 +461,7 @@ Bulunamayan aracın testi atlanır (g++, kart, Python, Java, Playwright, Flutter
 dosyayı okur). 2026-11-29: testler bir güvenlik açığı buldu (öğrenci kayıtsız arkadaşının numarasını
 kendine alıp profilini ona çevirerek arkadaşını yoklamaya yazdırabiliyordu). `firebase/database.rules.json`'da
 düzeltildi (`studentNo` değişmez, profil silinemez, profili olan ikinci numara alamaz), Emulator'da testli,
-**canlıya YAYINLANMADI**: Blaze'e geçişte `checkIn` ile birlikte yayınlanacak. Kalan bilinen sınır (ikinci
+**2026-12-01'de canlıya yayınlandı** (`firebase deploy --only database`, `CourseStudents` ile birlikte). Kalan bilinen sınır (ikinci
 e-posta + ikinci telefonla arkadaşın numarasını baştan kaydetmek): `docs/test_plan.md` §3.
 
 Emulator'da uçtan uca deneme (Java gerekir; canlı Firebase'e dokunmaz, Blaze gerekmez; ilk
