@@ -128,7 +128,7 @@ sonucu bu tabloya yazılmalı. **RssiLogger'ın davranışı** (dosyaya gerçekt
 ### Aşama 8 — Regresyon
 
 `tests/regression/guide_regressions.test.js` (19): DEVELOPMENT.md'deki geçmiş hatalar ve kurallar.
-Kotlin blok yorumu içinde `/*` (b77f823), uygulama simgeleri git'te (eski `*.png` kuralı), gizli
+Kotlin blok yorumu içinde `/*` (c22ab0e), uygulama simgeleri git'te (eski `*.png` kuralı), gizli
 dosyalar git'te değil, commit'lerde ortak yazar satırı yok, `permission_handler 12.0.1`,
 `kotlin.incremental=false`, `foregroundServiceType=location` + `tools:replace`, BoM 35.2.0 ve
 JUnit'te `android.*` yok, `authChanges` alan (getter değil) ve `AuthGate` sırası, platform

@@ -36,7 +36,7 @@ function blockCommentBalance(src) {
   return { opens, closes, depth };
 }
 
-test("2026-11-28 (b77f823): Kotlin blok yorumlari kapali (yorum icinde '/*' derlemeyi bozuyordu)", () => {
+test("2026-11-28 (c22ab0e): Kotlin blok yorumlari kapali (yorum icinde '/*' derlemeyi bozuyordu)", () => {
   const files = [...ktFiles(KOTLIN_MAIN), ...ktFiles(KOTLIN_TEST)];
   assert.ok(files.length >= 6);
   for (const f of files) {
@@ -45,7 +45,7 @@ test("2026-11-28 (b77f823): Kotlin blok yorumlari kapali (yorum icinde '/*' derl
   }
 });
 
-test("blok yorum sayaci gercekten yakaliyor (b77f823'teki hatanin ornegi)", () => {
+test("blok yorum sayaci gercekten yakaliyor (c22ab0e'teki hatanin ornegi)", () => {
   const bad = "/**\n * Dosyalar: rssi/*.csv\n */\nobject X";
   assert.notStrictEqual(blockCommentBalance(bad).depth, 0);
   assert.strictEqual(blockCommentBalance('val s = "/*"\n// /* satir\n/** ok */').depth, 0);

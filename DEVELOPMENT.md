@@ -84,12 +84,12 @@ değiştirilebilir.
 
 | Commit | Ne yapıldı | Nasıl denendi |
 |---|---|---|
-| `356edab` | **ESP32 dönen sınıf kodu + DS3231.** `beacon.ino` saati DS3231'den (UTC) okuyup her 30 sn'de C'yi HMAC ile hesaplıyor, minor'da yayınlıyor; açılışta test vektörü öz-testi; saat ayarsızsa yayın yapmıyor. `ds3231.h`, `config_example.h` (→ `config.h`, git'te yok), `new_room_key.ps1`, `esp32/rtc_test/` + `set_time.ps1` | Kartta: saat reset ve 35 dk elektrik kesintisinde korundu; art arda 3 dilimde C, `functions/codes.js` ile aynı |
-| `cfe189b` | **Panel `lastSeen` kuralı:** öğrenci `IN_CLASS` ve (elle eklendi ya da son sinyal ≤150 sn) ise "Sınıfta"; süre Firebase sunucu saatiyle. Tek fonksiyon `isInClass` | Demo modunda tarayıcıda |
-| `64a7b46`, `8bc0b0f`, `67d979d` | **Panel yayında:** https://otomatik-yoklama-takip-sistemi.web.app (demo: `/?demo=1`). `firebase.json`, `.firebaserc`. Sadece `web/` değişince `firebase deploy --only hosting` | Yayındaki adreste demo ve gerçek giriş ekranı |
-| `9fe2218` | **`checkIn` sunucu fonksiyonu** (`functions/index.js` + `checkin.js`), protokoldeki 8 kontrol + `Presence` yazımı. **Protokol değişikliği:** `class-code`/`student-code` → tek `bad-code`; günde 10 hatalı deneme sınırı (`CheckInFailures`); `unknown-room`. Senin `CheckInClient` değişmeden uyumlu. Kurallara `RoomSecrets`, `CheckInFailures` (kapalı) eklendi, **canlıya yayınlanmadı**. `firebase.json`'a functions/database/emulator. **`train.py` yeniden yazıldı** (yeni CSV, gün/telefon bazında test, `model_phone.pkl`) | 19 birim testi + Emulator'da uçtan uca 10/10; train.py sahte veriyle |
-| `8e01a3f` | **Panel `?emulator=1`** (sadece localhost) + `functions/test/emulator_demo.js` (3 sahte telefon) | Emulator'da: ders başlayınca 3 öğrenci "Sınıfta", susan telefon 2,5 dk sonra "Ayrıldı" |
-| `92580d6` | **ML veri toplama modu** (Android `RssiLogger.kt`, iOS `AppDelegate.swift`, `data_collection_screen.dart`, kanal `attendance/rssi_logger`) + 2026-11-27 ölçüm günü ve ödünç Mac adımları | **DERLENMEDİ, telefonda DENENMEDİ** (Samet'te Flutter yok). Sadece CSV biçimi `train.py` ile doğrulandı |
+| `a5552f5` | **ESP32 dönen sınıf kodu + DS3231.** `beacon.ino` saati DS3231'den (UTC) okuyup her 30 sn'de C'yi HMAC ile hesaplıyor, minor'da yayınlıyor; açılışta test vektörü öz-testi; saat ayarsızsa yayın yapmıyor. `ds3231.h`, `config_example.h` (→ `config.h`, git'te yok), `new_room_key.ps1`, `esp32/rtc_test/` + `set_time.ps1` | Kartta: saat reset ve 35 dk elektrik kesintisinde korundu; art arda 3 dilimde C, `functions/codes.js` ile aynı |
+| `e98c8ce` | **Panel `lastSeen` kuralı:** öğrenci `IN_CLASS` ve (elle eklendi ya da son sinyal ≤150 sn) ise "Sınıfta"; süre Firebase sunucu saatiyle. Tek fonksiyon `isInClass` | Demo modunda tarayıcıda |
+| `e152f68`, `7ec76bd`, `7e22279` | **Panel yayında:** https://otomatik-yoklama-takip-sistemi.web.app (demo: `/?demo=1`). `firebase.json`, `.firebaserc`. Sadece `web/` değişince `firebase deploy --only hosting` | Yayındaki adreste demo ve gerçek giriş ekranı |
+| `58a3354` | **`checkIn` sunucu fonksiyonu** (`functions/index.js` + `checkin.js`), protokoldeki 8 kontrol + `Presence` yazımı. **Protokol değişikliği:** `class-code`/`student-code` → tek `bad-code`; günde 10 hatalı deneme sınırı (`CheckInFailures`); `unknown-room`. Senin `CheckInClient` değişmeden uyumlu. Kurallara `RoomSecrets`, `CheckInFailures` (kapalı) eklendi, **canlıya yayınlanmadı**. `firebase.json`'a functions/database/emulator. **`train.py` yeniden yazıldı** (yeni CSV, gün/telefon bazında test, `model_phone.pkl`) | 19 birim testi + Emulator'da uçtan uca 10/10; train.py sahte veriyle |
+| `30f3878` | **Panel `?emulator=1`** (sadece localhost) + `functions/test/emulator_demo.js` (3 sahte telefon) | Emulator'da: ders başlayınca 3 öğrenci "Sınıfta", susan telefon 2,5 dk sonra "Ayrıldı" |
+| `a16aa9d` | **ML veri toplama modu** (Android `RssiLogger.kt`, iOS `AppDelegate.swift`, `data_collection_screen.dart`, kanal `attendance/rssi_logger`) + 2026-11-27 ölçüm günü ve ödünç Mac adımları | **DERLENMEDİ, telefonda DENENMEDİ** (Samet'te Flutter yok). Sadece CSV biçimi `train.py` ile doğrulandı |
 
 **Talha, senden beklenenler (öncelik sırasıyla):**
 1. **Bu gece:** `git pull` → `cd mobile && flutter pub get && flutter run` (Android). Derleme
@@ -97,13 +97,13 @@ değiştirilebilir.
    açıkken 5 dk içeride/dışarıda kayıt al, Paylaş ile CSV'yi Samet'e gönder. CSV'de `rssi`
    değerleri satırdan satıra oynuyor mu bak (düz/yumuşaksa AltBeacon ortalama veriyor demektir).
    Adımlar: "Bekleyen işler → İlk ölçüm günü".
-2. ~~2026-11-27 ölçümü~~ **yapılamadı** (uygulama derlenmiyordu; Talha 2026-11-28'de `b77f823` ile
+2. ~~2026-11-27 ölçümü~~ **yapılamadı** (uygulama derlenmiyordu; Talha 2026-11-28'de `c22ab0e` ile
    düzeltti). Yeni ölçüm günü belirlenecek; sadece Android telefonlarla (iOS kapsam dışı).
 3. **Sonra:** `BeaconApp`'i `CheckInClient`'a bağlama (60 sn, en güçlü beacon, `no-key` →
    anahtar yenileme). Sunucu hazır; Emulator'la denemek için Kotlin'de `useEmulator`.
 4. Panelin `?emulator=1`'i ve `emulator_demo.js` ile sunucu + panel zincirini kendi
    bilgisayarında görebilirsin ("Çalıştırma" bölümü).
-5. **Mobil testleri çalıştır (2026-11-29, `c9fd0fe`; Samet'te Flutter/Android SDK yok, HİÇ
+5. **Mobil testleri çalıştır (2026-11-29, `d561cb9`; Samet'te Flutter/Android SDK yok, HİÇ
    ÇALIŞTIRILMADI):** `git pull` →
    `cd mobile/android; ./gradlew.bat :app:testDebugUnitTest` (22 Kotlin testi; rapor
    `mobile/build/app/reports/tests/`) → `cd mobile; flutter test` (22 Flutter testi). Sonucu
@@ -419,8 +419,8 @@ flutter pub get
 flutter run            # telefon USB ile bağlı olmalı; terminalde r = hot reload, R = hot restart
 ```
 Web paneli: `web/config.js` gerekli. Proje kökünde
-`python -m http.server 8000 --bind 127.0.0.1 --directory web` → http://localhost:8000
-. Dosyayı çift tıklayıp `file://` ile açma.
+`python -m http.server 8000 --bind 127.0.0.1 --directory web` → http://localhost:8000.
+Dosyayı çift tıklayıp `file://` ile açma.
 
 **Yayındaki panel (Firebase Hosting, 2026-11-26):** https://otomatik-yoklama-takip-sistemi.web.app
 (demo: `/?demo=1`). Ücretsiz planda çalışır. `firebase.json` `web/` klasörünü yayınlar
@@ -560,7 +560,7 @@ Aşama 3 ile eklenen (sadece `checkIn` fonksiyonu / Console; kurallarda okuma-ya
   `firebase-adminsdk-fbsvc@...` → Anahtarlar.
 - **Repo 2026-11-18'de sıfırlandı:** Eski public repo (geçmişinde servis hesabı anahtarı ve
   `esp32/config.h` ile Wi-Fi şifresi vardı) silindi; aynı adla yeni repo açıldı ve proje tek
-  commit (`bbf2ab4`) olarak gönderildi. Repo CV'de linkli olduğu için yine **public**: her
+  commit (`7af47df`) olarak gönderildi. Repo CV'de linkli olduğu için yine **public**: her
   commit herkese açık, gizli bilgi girmemeli. Eski yerel kopyalar eski geçmişi taşıyor: onlardan
   push/force-push yapılmaz, yeni repo baştan klonlanır, gizli dosyalar elle kopyalanır.
   Aynı gün yeni servis hesabı anahtarı oluşturuldu (sızan anahtar Google Cloud'da silinmiş),

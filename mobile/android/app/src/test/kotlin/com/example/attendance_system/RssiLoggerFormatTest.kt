@@ -70,7 +70,7 @@ class RssiLoggerFormatTest {
 
     @Test
     fun noNestedBlockCommentOpener() {
-        // REGRESYON (2026-11-28, b77f823): Kotlin'de blok yorum icinde "/" + "*" yeni yorum acar, derleme bozulur
+        // REGRESYON (2026-11-28, c22ab0e): Kotlin'de blok yorum icinde "/" + "*" yeni yorum acar, derleme bozulur
         val opens = Regex("""/\*""").findAll(source).count()
         val closes = Regex("""\*/""").findAll(source).count()
         assertEquals("RssiLogger.kt: /* ve */ sayisi esit olmali", opens, closes)
